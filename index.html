@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Easy Hack Game - Final Edition</title>
+    <style>
+        body { background-color: #050505; color: #00ff41; font-family: 'Segoe UI', sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; overflow: hidden; touch-action: manipulation; }
+        #game-container { text-align: center; width: 95%; max-width: 450px; padding: 20px; background: #0a0a0a; border: 2px solid #00ff41; position: relative; min-height: 650px; display: flex; flex-direction: column; justify-content: center; }
+        .hidden { display: none !important; }
+        .disabled { opacity: 0.3; pointer-events: none; }
+        #timer-box { font-size: 2.8rem; color: #ff1f1f; font-weight: bold; margin-bottom: 10px; min-width: 120px; }
+        #status-msg { height: 35px; margin-bottom: 10px; font-weight: bold; font-size: 1.2rem; text-transform: uppercase; }
+        .grid-board { display: grid; gap: 8px; grid-template-columns: repeat(5, 1fr); margin-bottom: 20px; }
+        .tile-s1 { aspect-ratio: 1/1; background: #1a1a1a; border: 1px solid #333; border-radius: 4px; }
+        .tile-s1.active { background: #00ff41 !important; }
+        .tile-s1.correct { background: #0088ff; }
+        .tile-s1.wrong { background: #ff0000; }
+        .guess-row { display: flex; justify-content: center; gap: 8px; margin-bottom: 20px; }
+        .digit-box { width: 45px; height: 60px; background: #111; border: 2px solid #333; font-size: 1.8rem; display: flex; align-items: center; justify-content: center; border-radius: 8px; }
+        .match-exact { background: #00c853 !important; color: #000; }
+        .match-exist { background: #ff6d00 !important; color: #000; }
+        .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .num-btn { padding: 15px; background: #111; border: 1px solid #00ff41; color: #00ff41; font-weight: bold; border-radius: 8px; cursor: pointer; }
+        .pattern-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 280px; margin: 20px auto; }
+        .node { height: 90px; background: #111; border: 3px solid #333; border-radius: 15px; cursor: pointer; }
+        .node.flash { background: #fff !important; }
+        .node.active { background: #00ff41 !important; }
+        .grid-s4 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; margin: 10px auto; background: #111; border: 1px solid #333; width: 330px; height: 330px; position: relative; align-self: center; }
+        .cell-s4 { width: 55px; height: 55px; border: 1px solid rgba(0,255,65,0.05); position: relative; display: flex; justify-content: center; align-items: center; box-sizing: border-box; }
+        .source-mark { position: absolute; top: -10px; width: 12px; height: 12px; background: #00ff41; box-shadow: 0 0 10px #00ff41; z-index: 10; }
+        .target-ui { position: absolute; right: -40px; display: flex; align-items: center; z-index: 5; pointer-events: none; }
+        .target-line { width: 40px; height: 8px; background: #333; transition: 0.3s; }
+        .target-node { width: 35px; height: 35px; background: #222; border: 2px solid #444; transition: 0.3s; }
+        .active-target .target-node { background: #00ff41 !important; box-shadow: 0 0 20px #00ff41; border-color: #fff; }
+        .active-target .target-line { background: #00ff41 !important; }
+        .tile-s4 { width: 100%; height: 100%; cursor: grab; display: flex; justify-content: center; align-items: center; z-index: 2; }
+        .tile-s4 svg { width: 100%; height: 100%; stroke: #333; stroke-width: 14; fill: none; transition: 0.2s; }
+        .tile-s4.powered svg { stroke: #00ff41; filter: drop-shadow(0 0 8px #00ff41); }
+        #inventory { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 10px; background: #080808; border: 1px solid #222; max-height: 140px; overflow-y: auto; }
+        .inv-slot { width: 50px; height: 50px; border: 1px solid #222; display: flex; justify-content: center; align-items: center; position: relative; }
+        .action-btn { width: 100%; padding: 18px; background: #00ff41; color: #000; border: none; font-weight: bold; font-size: 1.2rem; border-radius: 5px; cursor: pointer; margin-top: 10px; }
+        #fail-overlay, #success-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.98); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="timer-box">7.0s</div>
+    <div id="status-msg">READY</div>
+
+    <div id="fail-overlay" class="hidden">
+        <h1 style="color:red">HACK FAILED</h1>
+        <p style="color:#888">SYSTEM LOCKDOWN</p>
+        <button class="action-btn" style="width:auto; padding: 10px 40px; background:red; color:white" onclick="retryCurrentStage()">RETRY LEVEL</button>
+    </div>
+
+    <div id="success-overlay" class="hidden">
+        <h1 id="success-title" style="color:#00ff41">HACK SUCCESS!</h1>
+        <p id="success-text" style="color:#fff">STAGE COMPLETE</p>
+        <button id="next-btn" class="action-btn" style="width:auto; padding: 10px 40px;" onclick="goToNextStage()">NEXT STAGE</button>
+        <button id="restart-btn" class="action-btn hidden" style="width:auto; padding: 10px 40px;" onclick="resetToStageOne()">PLAY AGAIN</button>
+    </div>
+
+    <div id="s1-container">
+        <h2>MEMORY GAME</h2>
+        <div id="grid-board" class="grid-board disabled"></div>
+        <button id="s1-btn" class="action-btn" onclick="startS1()">START GAME</button>
+    </div>
+
+    <div id="s2-container" class="hidden">
+        <h2>GUESS THE CODE</h2>
+        <div class="guess-row">
+            <div class="digit-box" id="d0"></div><div class="digit-box" id="d1"></div><div class="digit-box" id="d2"></div><div class="digit-box" id="d3"></div>
+        </div>
+        <div class="numpad">
+            <button class="num-btn" onclick="pressNum('1')">1</button><button class="num-btn" onclick="pressNum('2')">2</button><button class="num-btn" onclick="pressNum('3')">3</button>
+            <button class="num-btn" onclick="pressNum('4')">4</button><button class="num-btn" onclick="pressNum('5')">5</button><button class="num-btn" onclick="pressNum('6')">6</button>
+            <button class="num-btn" onclick="pressNum('7')">7</button><button class="num-btn" onclick="pressNum('8')">8</button><button class="num-btn" onclick="pressNum('9')">9</button>
+            <button class="num-btn" style="grid-column: span 3" onclick="pressNum('0')">0</button>
+        </div>
+    </div>
+
+    <div id="s3-container" class="hidden">
+        <h2>FOLLOW PATTERN</h2>
+        <div id="pattern-grid" class="pattern-grid disabled">
+            <div class="node" id="node-0" onclick="handleNodeClick(0)"></div>
+            <div class="node" id="node-1" onclick="handleNodeClick(1)"></div>
+            <div class="node" id="node-2" onclick="handleNodeClick(2)"></div>
+            <div class="node" id="node-3" onclick="handleNodeClick(3)"></div>
+        </div>
+        <button id="s3-btn" class="action-btn" onclick="startS3()">START LEVEL</button>
+    </div>
+
+    <div id="s4-container" class="hidden">
+        <h2>NEURAL LINK</h2>
+        <div class="grid-s4" id="grid-s4"></div>
+        <div id="inventory" class="hidden"></div>
+        <button id="s4-btn" class="action-btn" onclick="startS4()">START ROUTING</button>
+    </div>
+</div>
+
+<script>
+    let currentStage = 1, timerInterval = null, timeLeft;
+    let activeTiles = [], userChoices = [], secretCode = "", currentGuess = "", isProcessing = false, timerStarted = false;
+    let pattern = [], userPattern = [], patternLevel = 1;
+    let dragged = null, originalParent = null, startPos = {x:0, y:0}, endPos = {x:5, y:0}, gameActive = true;
+
+    const pieces = [
+        { id: 'v', p: "M 50 0 L 50 100", io: [0, 2] },
+        { id: 'h', p: "M 0 50 L 100 50", io: [1, 3] },
+        { id: 'tr', p: "M 50 100 L 50 50 L 100 50", io: [2, 1] },
+        { id: 'tl', p: "M 50 100 L 50 50 L 0 50", io: [2, 3] },
+        { id: 'br', p: "M 50 0 L 50 50 L 100 50", io: [0, 1] },
+        { id: 'bl', p: "M 50 0 L 50 50 L 0 50", io: [0, 3] }
+    ];
+
+    const timerBox = document.getElementById('timer-box');
+    const statusMsg = document.getElementById('status-msg');
+
+    window.onload = () => { createS1Grid(); };
+
+    function startTimer(s) {
+        if (timerInterval) clearInterval(timerInterval);
+        timeLeft = s;
+        timerBox.innerText = timeLeft.toFixed(1) + "s";
+        
+        timerInterval = setInterval(() => {
+            if (gameActive) {
+                timeLeft -= 0.1;
+                timerBox.innerText = Math.max(0, timeLeft).toFixed(1) + "s";
+                if (timeLeft <= 0) { 
+                    clearInterval(timerInterval); 
+                    failGame(); 
+                }
+            }
+        }, 100);
+    }
+
+    function failGame() {
+        gameActive = false; 
+        clearInterval(timerInterval);
+        statusMsg.innerText = "FAILED!"; statusMsg.style.color = "red";
+        setTimeout(() => { document.getElementById('fail-overlay').classList.remove('hidden'); }, 500);
+    }
+
+    // --- وظيفة إعادة المحاولة الجديدة ---
+    function retryCurrentStage() {
+        // إخفاء واجهة الفشل وتصفير العداد والوضع العام
+        document.getElementById('fail-overlay').classList.add('hidden');
+        gameActive = true;
+        isProcessing = false;
+        timerStarted = false;
+        if (timerInterval) clearInterval(timerInterval);
+        statusMsg.style.color = "#00ff41";
+
+        // تحديد أي مرحلة سيتم إعادة تهيئتها
+        if (currentStage === 1) {
+            userChoices = [];
+            activeTiles = [];
+            createS1Grid();
+            document.getElementById('s1-btn').classList.remove('hidden');
+            document.getElementById('grid-board').classList.add('disabled');
+            statusMsg.innerText = "READY";
+            timerBox.innerText = "7.0s";
+        } else if (currentStage === 2) {
+            currentGuess = "";
+            for(let i=0; i<4; i++) {
+                let box = document.getElementById(`d${i}`);
+                box.innerText = "";
+                box.className = "digit-box";
+            }
+            initS2();
+        } else if (currentStage === 3) {
+            patternLevel = 1;
+            document.getElementById('s3-btn').classList.remove('hidden');
+            document.getElementById('pattern-grid').classList.add('disabled');
+            initS3();
+        } else if (currentStage === 4) {
+            initS4();
+            document.getElementById('s4-btn').classList.remove('hidden');
+            document.getElementById('inventory').classList.add('hidden');
+        }
+    }
+
+    function showSuccess() {
+        gameActive = false; 
+        clearInterval(timerInterval);
+        statusMsg.innerText = "SUCCESS!"; statusMsg.style.color = "#00ff41";
+        
+        const nextBtn = document.getElementById('next-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const successTitle = document.getElementById('success-title');
+        const successText = document.getElementById('success-text');
+
+        if (currentStage === 4) {
+            successTitle.innerText = "HACK SUCCESSFUL!";
+            successText.innerText = "CONGRATULATIONS, SYSTEMS BREACHED!";
+            nextBtn.classList.add('hidden');
+            restartBtn.classList.remove('hidden');
+        } else {
+            successTitle.innerText = "STAGE CLEARED";
+            successText.innerText = "PREPARE FOR NEXT LEVEL";
+            nextBtn.classList.remove('hidden');
+            restartBtn.classList.add('hidden');
+        }
+
+        setTimeout(() => { document.getElementById('success-overlay').classList.remove('hidden'); }, 800);
+    }
+
+    function goToNextStage() {
+        document.getElementById('success-overlay').classList.add('hidden');
+        isProcessing = false; timerStarted = false; gameActive = true;
+        if (currentStage === 1) initS2();
+        else if (currentStage === 2) initS3();
+        else if (currentStage === 3) initS4();
+    }
+
+    function resetToStageOne() { location.reload(); }
+
+    // --- STAGE 1 ---
+    function createS1Grid() {
+        const board = document.getElementById('grid-board'); board.innerHTML = '';
+        for(let i=0; i<25; i++) {
+            let t = document.createElement('div'); t.className='tile-s1'; t.id = `tile-${i}`;
+            t.onclick = () => handleS1TileClick(i); board.appendChild(t);
+        }
+    }
+    function startS1() {
+        document.getElementById('s1-btn').classList.add('hidden');
+        document.getElementById('grid-board').classList.remove('disabled');
+        activeTiles = []; while(activeTiles.length < 8) { let r = Math.floor(Math.random()*25); if(!activeTiles.includes(r)) activeTiles.push(r); }
+        activeTiles.forEach(idx => document.getElementById(`tile-${idx}`).classList.add('active'));
+        statusMsg.innerText = "MEMORIZE!";
+        setTimeout(() => {
+            activeTiles.forEach(idx => document.getElementById(`tile-${idx}`).classList.remove('active'));
+            statusMsg.innerText = "FIND THEM!";
+            startTimer(7.0);
+        }, 1500);
+    }
+    function handleS1TileClick(i) {
+        if(!gameActive || statusMsg.innerText !== "FIND THEM!" || isProcessing) return;
+        if(activeTiles.includes(i)) {
+            if(!userChoices.includes(i)) {
+                userChoices.push(i); document.getElementById(`tile-${i}`).classList.add('correct');
+                if(userChoices.length === activeTiles.length) showSuccess();
+            }
+        } else { document.getElementById(`tile-${i}`).classList.add('wrong'); failGame(); }
+    }
+
+    // --- STAGE 2 ---
+    function initS2() {
+        currentStage = 2; secretCode = Math.floor(Math.random()*10000).toString().padStart(4, '0');
+        document.getElementById('s1-container').classList.add('hidden');
+        document.getElementById('s2-container').classList.remove('hidden');
+        timerBox.innerText = "20.0s"; statusMsg.innerText = "TYPE CODE";
+    }
+    function pressNum(n) {
+        if(!gameActive || isProcessing || currentStage !== 2) return;
+        if(!timerStarted) { timerStarted = true; startTimer(20.0); }
+        if(currentGuess.length < 4) {
+            currentGuess += n;
+            for(let i=0; i<4; i++) document.getElementById(`d${i}`).innerText = currentGuess[i] || "";
+            if(currentGuess.length === 4) {
+                isProcessing = true;
+                let sArr = secretCode.split(''), gArr = currentGuess.split(''), exact = 0;
+                let boxes = [document.getElementById('d0'),document.getElementById('d1'),document.getElementById('d2'),document.getElementById('d3')];
+                for(let i=0; i<4; i++) if(gArr[i] === sArr[i]) { boxes[i].classList.add('match-exact'); sArr[i]=null; gArr[i]='X'; exact++; }
+                for(let i=0; i<4; i++) if(gArr[i]!=='X' && sArr.includes(gArr[i])) { boxes[i].classList.add('match-exist'); sArr[sArr.indexOf(gArr[i])]=null; }
+                if(exact === 4) showSuccess();
+                else setTimeout(() => { currentGuess=""; boxes.forEach(b=>{b.innerText=""; b.className="digit-box";}); isProcessing=false; }, 800);
+            }
+        }
+    }
+
+    // --- STAGE 3 ---
+    function initS3() {
+        currentStage = 3; document.getElementById('s2-container').classList.add('hidden');
+        document.getElementById('s3-container').classList.remove('hidden');
+        timerBox.innerText = "20.0s"; statusMsg.innerText = "READY";
+    }
+    function startS3() {
+        document.getElementById('s3-btn').classList.add('hidden');
+        document.getElementById('pattern-grid').classList.remove('disabled');
+        startTimer(20.0); nextPatternLevel();
+    }
+    function nextPatternLevel() {
+        isProcessing = true; userPattern = []; pattern = [];
+        let count = 2 + patternLevel; for(let i=0; i<count; i++) pattern.push(Math.floor(Math.random() * 4));
+        statusMsg.innerText = "WATCH..."; playPattern();
+    }
+    async function playPattern() {
+        await new Promise(r => setTimeout(r, 600));
+        for (let nodeId of pattern) {
+            if(!gameActive) return;
+            const node = document.getElementById(`node-${nodeId}`);
+            node.classList.add('flash'); await new Promise(r => setTimeout(r, 500));
+            node.classList.remove('flash'); await new Promise(r => setTimeout(r, 300));
+        }
+        if(gameActive) { statusMsg.innerText = "REPEAT!"; isProcessing = false; }
+    }
+    function handleNodeClick(id) {
+        if (!gameActive || isProcessing || currentStage !== 3) return;
+        const node = document.getElementById(`node-${id}`);
+        node.classList.add('active'); setTimeout(() => node.classList.remove('active'), 200);
+        if (id === pattern[userPattern.length]) {
+            userPattern.push(id);
+            if (userPattern.length === pattern.length) {
+                if (patternLevel === 3) showSuccess();
+                else { patternLevel++; isProcessing = true; setTimeout(nextPatternLevel, 1000); }
+            }
+        } else failGame();
+    }
+
+    // --- STAGE 4 ---
+    function initS4() {
+        currentStage = 4; gameActive = true;
+        document.getElementById('s3-container').classList.add('hidden');
+        document.getElementById('s4-container').classList.remove('hidden');
+        timerBox.innerText = "60.0s"; statusMsg.innerText = "WAITING";
+        setupS4Grid();
+    }
+    function setupS4Grid() {
+        const gridEl = document.getElementById('grid-s4'); gridEl.innerHTML = '';
+        startPos.x = Math.floor(Math.random() * 3); endPos.y = 3 + Math.floor(Math.random() * 3);
+        for (let y = 0; y < 6; y++) {
+            for (let x = 0; x < 6; x++) {
+                const cell = document.createElement('div'); cell.className = 'cell-s4'; cell.dataset.x = x; cell.dataset.y = y;
+                if (x === startPos.x && y === 0) {
+                    const mark = document.createElement('div'); mark.className = 'source-mark'; cell.appendChild(mark);
+                }
+                if (x === 5 && y === endPos.y) {
+                    cell.innerHTML += `<div class="target-ui" id="target-ui"><div class="target-line"></div><div class="target-node"></div></div>`;
+                }
+                cell.ondragover = e => e.preventDefault();
+                cell.ondrop = function() { dropS4Tile(this); };
+                gridEl.appendChild(cell);
+            }
+        }
+    }
+    function startS4() {
+        document.getElementById('s4-btn').classList.add('hidden');
+        document.getElementById('inventory').classList.remove('hidden');
+        startTimer(60.0); generateS4Solution();
+    }
+    function generateS4Solution() {
+        const inv = document.getElementById('inventory'); inv.innerHTML = '';
+        let path = [], cx = startPos.x, cy = 0, lastIn = 0, visited = new Set([`${cx},${cy}`]);
+        while (!(cx === 5 && cy === endPos.y)) {
+            let moves = [];
+            if (cy < 5 && !visited.has(`${cx},${cy+1}`)) moves.push({dx:0, dy:1, out:2, nextIn:0});
+            if (cx < 5 && !visited.has(`${cx+1},${cy}`)) moves.push({dx:1, dy:0, out:1, nextIn:3});
+            if (cy > 0 && !visited.has(`${cx},${cy-1}`)) moves.push({dx:0, dy:-1, out:0, nextIn:2});
+            if (moves.length === 0) return generateS4Solution();
+            let m = moves[Math.floor(Math.random() * moves.length)];
+            let p = pieces.find(piece => piece.io.includes(lastIn) && piece.io.includes(m.out));
+            path.push(p.id); cx += m.dx; cy += m.dy; lastIn = m.nextIn; visited.add(`${cx},${cy}`);
+        }
+        path.push(pieces.find(p => p.io.includes(lastIn) && p.io.includes(1)).id);
+        if(path.length < 10) return generateS4Solution();
+        path.sort(() => Math.random() - 0.5).forEach(id => {
+            const d = pieces.find(p => p.id === id);
+            const slot = document.createElement('div'); slot.className = 'inv-slot';
+            const tile = document.createElement('div'); tile.className = 'tile-s4';
+            tile.draggable = true; tile.dataset.io = JSON.stringify(d.io);
+            tile.innerHTML = `<svg viewBox="0 0 100 100"><path d="${d.p}" /></svg>`;
+            tile.ondragstart = function() { if(!gameActive) return; dragged = this; originalParent = this.parentNode; };
+            tile.ontouchstart = function(e) { 
+                if(!gameActive) return; dragged = this; originalParent = this.parentNode;
+                this.style.position='fixed'; this.style.width='60px'; this.style.height='60px'; this.style.zIndex = '2000';
+            };
+            slot.appendChild(tile); inv.appendChild(slot);
+        });
+    }
+    function dropS4Tile(cell) {
+        if(!gameActive) return;
+        if (cell.querySelector('.tile-s4')) { originalParent.appendChild(dragged); }
+        else { cell.appendChild(dragged); }
+        updateS4Flow();
+    }
+    function updateS4Flow() {
+        document.querySelectorAll('.tile-s4').forEach(t => t.classList.remove('powered'));
+        document.getElementById('target-ui').classList.remove('active-target');
+        let grid = {};
+        document.querySelectorAll('.cell-s4').forEach(c => {
+            let t = c.querySelector('.tile-s4');
+            if(t) grid[`${c.dataset.x},${c.dataset.y}`] = { el: t, io: JSON.parse(t.dataset.io) };
+        });
+        let powered = new Set();
+        function check(x, y, fromDir) {
+            let key = `${x},${y}`; if (!grid[key] || powered.has(grid[key].el)) return;
+            let tile = grid[key];
+            if (tile.io.includes(fromDir)) {
+                powered.add(tile.el); tile.el.classList.add('powered');
+                let out = tile.io.find(d => d !== fromDir);
+                if (out === 0) check(x, parseInt(y)-1, 2);
+                if (out === 1) {
+                    if (x == 5 && y == endPos.y) { document.getElementById('target-ui').classList.add('active-target'); showSuccess(); }
+                    check(parseInt(x)+1, y, 3);
+                }
+                if (out === 2) check(x, parseInt(y)+1, 0);
+                if (out === 3) check(parseInt(x)-1, y, 1);
+            }
+        }
+        check(startPos.x, 0, 0);
+    }
+
+    document.ontouchmove = e => { if(!dragged || !gameActive || currentStage !== 4) return; e.preventDefault(); let t = e.touches[0]; dragged.style.left = (t.clientX - 30) + 'px'; dragged.style.top = (t.clientY - 30) + 'px'; };
+    document.ontouchend = e => {
+        if(!dragged || currentStage !== 4) return;
+        dragged.style.display = 'none';
+        let el = document.elementFromPoint(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+        let cell = el?.classList.contains('cell-s4') ? el : el?.closest('.cell-s4');
+        dragged.style.display = 'flex'; dragged.style.position = 'relative'; dragged.style.left = '0'; dragged.style.top = '0'; dragged.style.width = '100%'; dragged.style.height = '100%';
+        if(cell && gameActive) { dropS4Tile(cell); } else { if(originalParent) originalParent.appendChild(dragged); }
+        dragged = null;
+    };
+</script>
+</body>
+</html>
